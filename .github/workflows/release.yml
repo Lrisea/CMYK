@@ -55,12 +55,8 @@ jobs:
           tag_name: ${{ github.ref_name }}
           # Release 标题，这里使用标签名
           name: Release ${{ github.ref_name }}
-          # 从 CHANGELOG.md 文件中读取内容作为 Release 描述（可选）
-          # body_path: ./CHANGELOG.md
-          # 或者使用固定的描述
-          body: |
-            This is an automated release for version ${{ github.ref_name }}.
-            Please refer to the changelog for details.
+          # 从 CHANGELOG.md 文件中读取内容作为 Release 描述
+          body_path: ./CHANGELOG.md
           # 指定要上传到 Release 的文件，这里是构建生成的 JAR 文件
           # 请根据您的实际 JAR 文件名和路径调整 'build/libs/*.jar'
           # 例如: build/libs/my-mod-1.0.0.jar
