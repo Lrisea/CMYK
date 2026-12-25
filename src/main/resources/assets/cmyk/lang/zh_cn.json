@@ -1,0 +1,8 @@
+{
+    "cmyk.tool_check.efficiency_fail": "工具效率不足 (需要 ≥ %s, 实际 %s)",
+    "cmyk.tool_check.tier_fail": "工具等级不足 (需要 ≥ %s, 实际 %s)",
+    "cmyk.tool_check.module_missing": "缺少必要模块: %s",
+    "cmyk.tool_check.bare_hand": "不能空手挖掘此方块",
+    "cmyk.tool_check.default_deny": "工具不符合挖掘要求",
+    "cmyk.tool_check.separator": "%s — %s"
+}

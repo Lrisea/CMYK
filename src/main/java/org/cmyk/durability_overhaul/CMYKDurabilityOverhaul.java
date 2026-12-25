@@ -1,39 +1,40 @@
 package org.cmyk.durability_overhaul;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.world.food.FoodData;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 import org.cmyk.util.BlockTracker;
 import org.cmyk.config.BlockDurabilityConfig;
-import org.cmyk.foods.FoodConfig;
+import org.cmyk.config.FoodConfig;
+import org.cmyk.event.FoodEventHandler;
 import org.cmyk.config.CommonConfig;
 import org.cmyk.config.TetraToolConfig;
 import org.cmyk.event.TetraToolCheckHandler;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.config.ModConfig;
+import net.minecraft.network.chat.Component;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 // The value here should match an entry in the META-INF/mods.toml file
 @Mod("cmyk")
@@ -41,6 +42,8 @@ public class CMYKDurabilityOverhaul {
     public static final String MODID = "cmyk";
     // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final long DENY_MESSAGE_COOLDOWN_MS = 2000;
+    private static final Map<UUID, Long> lastDenyMessageTime = new ConcurrentHashMap<>();
 
     public CMYKDurabilityOverhaul() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
@@ -50,9 +53,7 @@ public class CMYKDurabilityOverhaul {
     
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
-        
-        // 只在构造函数中加载配置一次
-        BlockDurabilityConfig.loadConfig();
+        MinecraftForge.EVENT_BUS.register(new FoodEventHandler());
         TetraToolConfig.loadConfig();
 
         // Register Forge COMMON config (generates toml in config/cmyk/common.toml)
@@ -63,98 +64,100 @@ public class CMYKDurabilityOverhaul {
         LOGGER.info("HELLO FROM COMMON SETUP");
         LOGGER.info("CMYK Durability Overhaul mod initialized");
         FoodConfig.loadConfig();
+        BlockDurabilityConfig.loadConfig();
     }
     
     // 检查工具是否在黑名单中
     public static boolean isToolBlacklisted(ItemStack stack) {
-        if (stack == null || stack.getItem() == null) {
+        if (stack == null || stack.isEmpty()) {
             return false;
         }
-        // 使用配置文件中的黑名单检查功能
-        String itemName = stack.getItem().toString();
-        return BlockDurabilityConfig.isToolBlacklisted(itemName);
+        return BlockDurabilityConfig.isToolBlacklisted(stack.getItem());
     }
 
-    // 实现让玩家破坏方块时检查工具耐久是否足够的功能，增加方块黑名单（没有硬度的方块不消耗耐久）
-    // 1. 移除冗余的工具判断条件
+    private boolean canApplyDurabilitySystem(BlockState blockState, BlockPos pos, Player player) {
+        float hardness = blockState.getDestroySpeed(player.level(), pos);
+        if (hardness <= 0) return false;
+
+        ItemStack heldItem = player.getMainHandItem();
+        if (isToolBlacklisted(heldItem)) return false;
+        if (!heldItem.isDamageableItem()) return false;
+
+        return true;
+    }
+
     @SubscribeEvent
     public void onBlockBreakSpeed(PlayerEvent.BreakSpeed event) {
-        // 获取玩家
-        Player player = event.getEntity();
-        
-        // 检查方块是否有硬度
-        Level level = player.level();
-        Optional<BlockPos> optionalPos = event.getPosition();
-        
-        if (!optionalPos.isPresent()) {
-            return;
-        }
-        
-        BlockPos pos = optionalPos.get();
-        // 获取被破坏的方块状态
-        BlockState blockState = level.getBlockState(pos);
-        Block brokenBlock = blockState.getBlock();
-        
-        float blockHardness = brokenBlock.defaultBlockState().getDestroySpeed(level, pos);
-        
-        if (blockHardness <= 0) return;
-        
-        // 获取玩家手持物品
-        ItemStack heldItem = player.getMainHandItem();
-        
-        // 检查工具是否在黑名单中
-        if (isToolBlacklisted(heldItem)) {
-            // 如果工具在黑名单中，不应用额外的耐久消耗
-            return;
-        }
-        
-        // 保留宽松的工具判断，只检查物品是否可损坏
-        if (!heldItem.isDamageableItem()) return;
+        if (!CommonConfig.ENABLE_DURABILITY.get()) return;
 
-        // === Tetra 工具要求检查 ===
-        if (TetraToolConfig.hasSpecificRequirement(brokenBlock)) {
-            net.minecraft.network.chat.Component denyMsg = TetraToolCheckHandler.check(
-                    player, heldItem, brokenBlock, blockState);
-            if (denyMsg != null) {
-                event.setNewSpeed(0);
-                player.displayClientMessage(denyMsg, true);
-                return;
+        Player player = event.getEntity();
+        Optional<BlockPos> optionalPos = event.getPosition();
+        if (!optionalPos.isPresent()) return;
+
+        BlockPos pos = optionalPos.get();
+        BlockState blockState = player.level().getBlockState(pos);
+        Block brokenBlock = blockState.getBlock();
+        ItemStack heldItem = player.getMainHandItem();
+
+        if (CommonConfig.ENABLE_TETRA_TOOL_CHECK.get()) {
+            ResourceLocation dimension = player.level().dimension().location();
+            TetraToolConfig.Requirement req = TetraToolConfig.getRequirement(brokenBlock, dimension);
+            if (req != null) {
+                Component denyMsg = TetraToolCheckHandler.check(
+                        player, heldItem, brokenBlock, blockState, req);
+                if (denyMsg != null) {
+                    event.setNewSpeed(0);
+                    return;
+                }
             }
         }
 
-        // 直接检查耐久，不需要再次判断isDamageableItem()
-        // 这里的检查不是耐久消耗的实际基础值，和耐久消耗没有关系
+        if (!canApplyDurabilitySystem(blockState, pos, player)) return;
 
         int currentDurability = heldItem.getMaxDamage() - heldItem.getDamageValue();
         int requiredDurability = BlockDurabilityConfig.getDurabilityCost(brokenBlock);
-        
+
         if (currentDurability < requiredDurability) {
-            event.setNewSpeed(0); // 设置挖掘速度为0，使玩家无法挖掘
+            event.setNewSpeed(0);
         }
     }
 
-    // 添加方块破坏事件监听器
     @SubscribeEvent
     public void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (!CommonConfig.ENABLE_DURABILITY.get()) return;
+
         Player player = event.getPlayer();
-        Block brokenBlock = event.getState().getBlock();
-        float blockHardness = brokenBlock.defaultBlockState().getDestroySpeed(event.getLevel(), event.getPos());
-        
-        if (blockHardness <= 0) {
-            return;
-        }
-        
-        // 获取玩家手持物品
+        BlockState blockState = event.getState();
+
+        if (!canApplyDurabilitySystem(blockState, event.getPos(), player)) return;
+
+        BlockTracker.setTargetBlock(player, blockState.getBlock());
+    }
+
+    @SubscribeEvent
+    public void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (!CommonConfig.ENABLE_DURABILITY.get() || !CommonConfig.ENABLE_TETRA_TOOL_CHECK.get()) return;
+
+        Player player = event.getEntity();
+        if (player.level().isClientSide()) return;
+
+        BlockPos pos = event.getPos();
+        BlockState blockState = player.level().getBlockState(pos);
+        Block block = blockState.getBlock();
+
+        TetraToolConfig.Requirement req = TetraToolConfig.getRequirement(block, player.level().dimension().location());
+        if (req == null) return;
         ItemStack heldItem = player.getMainHandItem();
-        
-        // 检查工具是否在黑名单中
-        if (isToolBlacklisted(heldItem)) {
-            // 如果工具在黑名单中，不记录目标方块
-            return;
-        }
-        
-        // 记录玩家正在破坏的方块
-        BlockTracker.setTargetBlock(player, brokenBlock);
+        Component denyMsg = TetraToolCheckHandler.check(player, heldItem, block, blockState, req);
+        if (denyMsg == null) return;
+
+        long now = System.currentTimeMillis();
+        UUID playerId = player.getUUID();
+        Long lastTime = lastDenyMessageTime.get(playerId);
+        if (lastTime != null && now - lastTime < DENY_MESSAGE_COOLDOWN_MS) return;
+
+        lastDenyMessageTime.put(playerId, now);
+        player.displayClientMessage(denyMsg, true);
     }
     
     // You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent
@@ -168,83 +171,18 @@ public class CMYKDurabilityOverhaul {
         }
     }
 
+    // 玩家退出时清理 BlockTracker 残留数据
     @SubscribeEvent
-    public void onFoodEaten(LivingEntityUseItemEvent.Finish event) {
-        if (!(event.getEntity() instanceof Player)) {
-            return;
-        }
-
-        Player player = (Player) event.getEntity();
-        ItemStack foodStack = event.getItem();
-        Item foodItem = foodStack.getItem();
-
-        FoodProperties props = foodStack.getFoodProperties(player);
-        if (ForgeRegistries.ITEMS.getKey(foodItem) == null) {
-            return;
-        }
-
-        String foodId = ForgeRegistries.ITEMS.getKey(foodItem).toString();
-
-        FoodConfig.FoodProperty foodProperty = FoodConfig.getFoodProperty(foodId);
-        if (foodProperty != null && props != null) {
-            // 仅当原生是食物时，按“原值-原版+配置”方式覆写，避免与南瓜种子混入的逻辑重复
-            FoodData stats = player.getFoodData();
-            stats.setFoodLevel(stats.getFoodLevel() - props.getNutrition() + foodProperty.getHunger());
-            stats.setSaturation(stats.getSaturationLevel() - props.getSaturationModifier() + foodProperty.getSaturation());
-        }
-
-        // Apply cooldown after eating, if enabled
-        if (CommonConfig.ENABLE_FOOD_COOLDOWN.get()) {
-            Integer manualCooldown = (foodProperty != null) ? foodProperty.getCooldown() : null;
-            int cooldownTicks;
-            if (manualCooldown != null && manualCooldown > 0) {
-                cooldownTicks = manualCooldown;
-            } else {
-                // Auto: prefer native props when present; otherwise, fallback to configured values if available
-                if (props != null) {
-                    int nutrition = props.getNutrition();
-                    float saturationGain = nutrition * props.getSaturationModifier() * 2.0F;
-                    cooldownTicks = Math.max(0, Math.round((nutrition + saturationGain) * 20f));
-                } else if (foodProperty != null) {
-                    int nutrition = Math.max(0, foodProperty.getHunger());
-                    float saturationGain = Math.max(0f, foodProperty.getSaturation());
-                    cooldownTicks = Math.max(0, Math.round((nutrition + saturationGain) * 20f));
-                } else {
-                    cooldownTicks = 0;
-                }
-            }
-
-            if (cooldownTicks > 0) {
-                // Do not stack manual and auto: we already chose one source. Apply once.
-                player.getCooldowns().addCooldown(foodItem, cooldownTicks);
-            }
-        }
+    public void onResourceReload(AddReloadListenerEvent event) {
+        TetraToolConfig.reloadFromFile();
+        BlockDurabilityConfig.reloadFromFile();
+        FoodConfig.reloadFromFile();
     }
 
-    // 允许对方块右键时也触发种子进食：禁止方块交互，允许物品交互，并开始使用
     @SubscribeEvent
-    public void onRightClickBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
-        Player player = event.getEntity();
-        ItemStack stack = event.getItemStack();
-        if (stack.isEmpty()) return;
-        Item item = stack.getItem();
-        var key = ForgeRegistries.ITEMS.getKey(item);
-        if (key == null) return;
-        String id = key.toString();
-        // 仅对小麦种子保留方块右键进食流程；南瓜种子优先与方块互动
-        if (!"minecraft:wheat_seeds".equals(id)) return;
-
-        // 冷却中则不触发进食逻辑，保持与对空气右键一致（不食用）
-        if (player.getCooldowns().isOnCooldown(item)) {
-            return;
-        }
-        event.setUseBlock(net.minecraftforge.eventbus.api.Event.Result.DENY);
-        event.setUseItem(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
-        player.startUsingItem(event.getHand());
+    public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        BlockTracker.clearTargetBlock(event.getEntity());
+        lastDenyMessageTime.remove(event.getEntity().getUUID());
     }
-
-    // 添加方块破坏事件监听器
-
-    
 
 }

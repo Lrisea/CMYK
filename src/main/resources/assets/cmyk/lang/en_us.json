@@ -1,0 +1,8 @@
+{
+    "cmyk.tool_check.efficiency_fail": "Tool efficiency too low (requires ≥ %s, actual %s)",
+    "cmyk.tool_check.tier_fail": "Tool tier too low (requires ≥ %s, actual %s)",
+    "cmyk.tool_check.module_missing": "Missing required module: %s",
+    "cmyk.tool_check.bare_hand": "Cannot mine this block with bare hands",
+    "cmyk.tool_check.default_deny": "Tool does not meet mining requirements",
+    "cmyk.tool_check.separator": "%s — %s"
+}

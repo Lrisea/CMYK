@@ -1,31 +1,30 @@
 package org.cmyk.compat.tetra;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
+import com.mojang.logging.LogUtils;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.ToolAction;
 import net.minecraftforge.fml.ModList;
+import org.slf4j.Logger;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-/**
- * Tetra 模组兼容层
- * 安全检测并提取 Tetra 工具的属性，避免强依赖导致崩溃
- */
 public class TetraCompat {
-    private static boolean checked = false;
-    private static boolean tetraLoaded = false;
-
-    // 反射缓存
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static boolean checked;
+    private static boolean tetraLoaded;
+    private static boolean reflectionReady;
     private static Class<?> modularItemClass;
-    private static Method getEffectiveEfficiencyMethod;
-    private static Method getHarvestCapabilityMethod;
+    private static Method getToolDataMethod;
+    private static Method toolDataGetLevelMethod;
+    private static Method toolDataGetEfficiencyMethod;
+    private static Field levelMapField;
+    private static Field efficiencyMapField;
 
-    /**
-     * 检查 Tetra 模组是否已加载
-     */
+    private static final Set<String> KNOWN_TOOL_ACTIONS = new LinkedHashSet<>();
+
     public static boolean isTetraLoaded() {
         if (!checked) {
             checked = true;
@@ -40,197 +39,161 @@ public class TetraCompat {
     private static void initReflection() {
         try {
             modularItemClass = Class.forName("se.mickelus.tetra.items.modular.ModularItem");
-            // 尝试获取效率方法 (参数: ItemStack, BlockState)
+            getToolDataMethod = modularItemClass.getMethod("getToolData", ItemStack.class);
+            Class<?> tdClass = Class.forName("se.mickelus.tetra.module.data.ToolData");
+
             try {
-                getEffectiveEfficiencyMethod = modularItemClass.getMethod("getEffectiveEfficiency", ItemStack.class, BlockState.class);
+                toolDataGetLevelMethod = tdClass.getMethod("getLevel", ToolAction.class);
             } catch (NoSuchMethodException e) {
-                // 尝试其他签名
-                try {
-                    getEffectiveEfficiencyMethod = modularItemClass.getMethod("getEfficiency", ItemStack.class);
-                } catch (NoSuchMethodException e2) {
-                    getEffectiveEfficiencyMethod = null;
-                }
+                toolDataGetLevelMethod = null;
             }
-            // 尝试获取挖掘能力/等级方法
             try {
-                getHarvestCapabilityMethod = modularItemClass.getMethod("getHarvestCapability", ItemStack.class);
+                toolDataGetEfficiencyMethod = tdClass.getMethod("getEfficiency", ToolAction.class);
             } catch (NoSuchMethodException e) {
-                getHarvestCapabilityMethod = null;
+                toolDataGetEfficiencyMethod = null;
             }
-        } catch (ClassNotFoundException e) {
-            System.err.println("TetraCompat: 无法找到 Tetra 核心类，将回退到 NBT 检测");
-            tetraLoaded = false;
+
+            levelMapField = findFieldUpwards(tdClass, "levelMap");
+            efficiencyMapField = findFieldUpwards(tdClass, "efficiencyMap");
+
+            if (getToolDataMethod != null && levelMapField != null) {
+                reflectionReady = true;
+                buildKnownToolActions();
+            } else {
+                LOGGER.error("TetraCompat: core reflection targets missing");
+                reflectionReady = false;
+            }
+        } catch (Exception e) {
+            LOGGER.error("TetraCompat: reflection init failed: {}", e.getMessage());
+            reflectionReady = false;
         }
     }
 
-    /**
-     * 判断物品是否是 Tetra 模块化工具
-     */
+    public static void resetReflection() {
+        checked = false;
+        tetraLoaded = false;
+        reflectionReady = false;
+        modularItemClass = null;
+        getToolDataMethod = null;
+        toolDataGetLevelMethod = null;
+        toolDataGetEfficiencyMethod = null;
+        levelMapField = null;
+        efficiencyMapField = null;
+    }
+
+    public static Set<String> getKnownToolActions() {
+        return Collections.unmodifiableSet(KNOWN_TOOL_ACTIONS);
+    }
+
+    private static void buildKnownToolActions() {
+        KNOWN_TOOL_ACTIONS.add("pickaxe");
+        KNOWN_TOOL_ACTIONS.add("axe");
+        KNOWN_TOOL_ACTIONS.add("shovel");
+        KNOWN_TOOL_ACTIONS.add("hoe");
+        KNOWN_TOOL_ACTIONS.add("hammer");
+        KNOWN_TOOL_ACTIONS.add("cut");
+        KNOWN_TOOL_ACTIONS.add("pry");
+    }
+
     public static boolean isTetraTool(ItemStack stack) {
-        if (stack.isEmpty() || !isTetraLoaded()) return false;
+        if (stack.isEmpty() || !reflectionReady || modularItemClass == null) return false;
         return modularItemClass.isInstance(stack.getItem());
     }
 
-    /**
-     * 获取 Tetra 工具对方块的实际效率
-     */
     public static float getEffectiveEfficiency(ItemStack stack, BlockState state) {
-        if (!isTetraTool(stack)) return 0.0f;
+        if (!reflectionReady || modularItemClass == null
+                || !modularItemClass.isInstance(stack.getItem()))
+            return 0.0f;
 
-        // 优先使用 API
-        if (getEffectiveEfficiencyMethod != null) {
-            try {
-                Object result;
-                if (getEffectiveEfficiencyMethod.getParameterCount() == 2) {
-                    result = getEffectiveEfficiencyMethod.invoke(stack.getItem(), stack, state);
-                } else {
-                    result = getEffectiveEfficiencyMethod.invoke(stack.getItem(), stack);
-                }
-                if (result instanceof Number) {
-                    return ((Number) result).floatValue();
-                }
-            } catch (Exception e) {
-                // 反射失败，回退到 NBT
-            }
+        Object toolData = getToolData(stack);
+        if (toolData == null) return stack.getDestroySpeed(state);
+
+        float maxEff = 0f;
+        for (Float val : getEfficiencyMap(toolData).values()) {
+            if (val > maxEff) maxEff = val;
         }
-
-        // 回退: 从 NBT 读取效率属性
-        return getEfficiencyFromNbt(stack);
+        return maxEff > 0 ? maxEff : stack.getDestroySpeed(state);
     }
 
-    /**
-     * 获取工具的挖掘等级 (Tier)
-     */
     public static int getHarvestTier(ItemStack stack) {
-        if (!isTetraTool(stack)) return 0;
+        if (!reflectionReady || modularItemClass == null
+                || !modularItemClass.isInstance(stack.getItem()))
+            return 0;
 
-        if (getHarvestCapabilityMethod != null) {
-            try {
-                Object result = getHarvestCapabilityMethod.invoke(stack.getItem(), stack);
-                if (result instanceof Number) {
-                    return ((Number) result).intValue();
-                }
-            } catch (Exception e) {
-                // 回退到 NBT
-            }
+        Object toolData = getToolData(stack);
+        if (toolData == null) return 0;
+
+        int maxTier = 0;
+        for (Float val : getLevelMap(toolData).values()) {
+            maxTier = Math.max(maxTier, val.intValue());
         }
-
-        return getTierFromNbt(stack);
+        return maxTier;
     }
 
-    /**
-     * 获取工具已安装的模块类型列表 (如 pickaxe, axe, shovel 等)
-     */
     public static List<String> getInstalledModules(ItemStack stack) {
-        List<String> modules = new ArrayList<>();
-        if (!isTetraTool(stack)) return modules;
+        if (!reflectionReady || modularItemClass == null
+                || !modularItemClass.isInstance(stack.getItem()))
+            return Collections.emptyList();
 
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains("tetra", CompoundTag.TAG_COMPOUND)) {
-            return modules;
-        }
+        Object toolData = getToolData(stack);
+        if (toolData == null) return Collections.emptyList();
 
-        CompoundTag tetraTag = tag.getCompound("tetra");
+        Map<ToolAction, Float> levelMap = getLevelMap(toolData);
+        if (levelMap.isEmpty()) return Collections.emptyList();
 
-        // 读取部件 (1.x NBT 格式)
-        if (tetraTag.contains("modules", CompoundTag.TAG_COMPOUND)) {
-            CompoundTag modulesTag = tetraTag.getCompound("modules");
-            for (String slotKey : modulesTag.getAllKeys()) {
-                CompoundTag moduleData = modulesTag.getCompound(slotKey);
-                if (moduleData.contains("id")) {
-                    String moduleId = moduleData.getString("id");
-                    // 提取模块类型前缀，如 "pickaxe/basic_pickaxe_head" -> "pickaxe"
-                    String type = extractModuleType(moduleId);
-                    if (!modules.contains(type)) {
-                        modules.add(type);
-                    }
-                }
+        List<String> modules = new ArrayList<>(levelMap.size());
+        for (Map.Entry<ToolAction, Float> entry : levelMap.entrySet()) {
+            if (entry.getValue() <= 0) continue;
+            String name = entry.getKey().name();
+            if (!name.endsWith("_dig")) continue;
+            String module = name.substring(0, name.length() - 4);
+            if (!modules.contains(module)) {
+                modules.add(module);
             }
         }
-
-        // 读取部件 (旧版格式或替代路径)
-        if (tetraTag.contains("moduleData", ListTag.TAG_LIST)) {
-            ListTag moduleDataList = tetraTag.getList("moduleData", CompoundTag.TAG_COMPOUND);
-            for (int i = 0; i < moduleDataList.size(); i++) {
-                CompoundTag moduleData = moduleDataList.getCompound(i);
-                if (moduleData.contains("id")) {
-                    String moduleId = moduleData.getString("id");
-                    String type = extractModuleType(moduleId);
-                    if (!modules.contains(type)) {
-                        modules.add(type);
-                    }
-                }
-            }
-        }
-
         return modules;
     }
 
-    /**
-     * 从 NBT 估算工具效率 (反射失败时的回退方案)
-     */
-    private static float getEfficiencyFromNbt(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains("tetra")) return 1.0f;
-
-        CompoundTag tetraTag = tag.getCompound("tetra");
-        // Tetra 的 honing/progression 或属性数据可能包含效率值
-        // 这是一个简化的回退估算：基于模块数量估算
-        if (tetraTag.contains("modules")) {
-            int moduleCount = tetraTag.getCompound("modules").getAllKeys().size();
-            return 1.0f + (moduleCount * 0.5f);
+    private static Object getToolData(ItemStack stack) {
+        try {
+            return getToolDataMethod.invoke(stack.getItem(), stack);
+        } catch (Exception e) {
+            return null;
         }
-        return 1.0f;
     }
 
-    /**
-     * 从 NBT 估算工具等级 (反射失败时的回退方案)
-     */
-    private static int getTierFromNbt(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains("tetra")) return 0;
+    @SuppressWarnings("unchecked")
+    private static Map<ToolAction, Float> getLevelMap(Object toolData) {
+        if (levelMapField != null) {
+            try {
+                Map<ToolAction, Float> map = (Map<ToolAction, Float>) levelMapField.get(toolData);
+                return map != null ? map : Collections.emptyMap();
+            } catch (Exception ignored) {}
+        }
+        return Collections.emptyMap();
+    }
 
-        // 从模块 ID 推断等级
-        // 例如: iron = 2, diamond = 3, netherite = 4
-        List<String> modules = getInstalledModules(stack);
-        if (modules.isEmpty()) return 0;
+    @SuppressWarnings("unchecked")
+    private static Map<ToolAction, Float> getEfficiencyMap(Object toolData) {
+        if (efficiencyMapField != null) {
+            try {
+                Map<ToolAction, Float> map = (Map<ToolAction, Float>) efficiencyMapField.get(toolData);
+                return map != null ? map : Collections.emptyMap();
+            } catch (Exception ignored) {}
+        }
+        return Collections.emptyMap();
+    }
 
-        CompoundTag tetraTag = tag.getCompound("tetra");
-        if (tetraTag.contains("modules", CompoundTag.TAG_COMPOUND)) {
-            CompoundTag modulesTag = tetraTag.getCompound("modules");
-            int maxTier = 0;
-            for (String key : modulesTag.getAllKeys()) {
-                CompoundTag moduleData = modulesTag.getCompound(key);
-                if (moduleData.contains("id")) {
-                    String id = moduleData.getString("id").toLowerCase();
-                    maxTier = Math.max(maxTier, inferTierFromMaterial(id));
-                }
+    private static Field findFieldUpwards(Class<?> clazz, String name) {
+        while (clazz != null) {
+            try {
+                Field f = clazz.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException e) {
+                clazz = clazz.getSuperclass();
             }
-            return maxTier;
         }
-        return 0;
-    }
-
-    /**
-     * 从模块 ID 提取类型前缀
-     */
-    private static String extractModuleType(String moduleId) {
-        if (moduleId == null || moduleId.isEmpty()) return "";
-        int slashIndex = moduleId.indexOf('/');
-        if (slashIndex > 0) {
-            return moduleId.substring(0, slashIndex);
-        }
-        return moduleId;
-    }
-
-    /**
-     * 从材料名称推断挖掘等级
-     */
-    private static int inferTierFromMaterial(String moduleId) {
-        if (moduleId.contains("wood") || moduleId.contains("stone")) return 1;
-        if (moduleId.contains("iron")) return 2;
-        if (moduleId.contains("diamond")) return 3;
-        if (moduleId.contains("netherite")) return 4;
-        return 0;
+        return null;
     }
 }

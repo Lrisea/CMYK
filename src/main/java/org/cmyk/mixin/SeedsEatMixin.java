@@ -1,7 +1,7 @@
 package org.cmyk.mixin;
 
-import org.cmyk.foods.FoodConfig;
-import net.minecraft.resources.ResourceLocation;
+import org.cmyk.config.FoodConfig;
+import org.cmyk.config.CommonConfig;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -12,10 +12,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,41 +28,34 @@ public abstract class SeedsEatMixin {
     @Inject(method = "use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResultHolder;", at = @At("HEAD"), cancellable = true)
     private void cmyk$startEatWhenSneak(Level level, Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir) {
         ItemStack stack = player.getItemInHand(hand);
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (key != null && "minecraft:wheat_seeds".equals(key.toString())) {
-            player.startUsingItem(hand);
-            cir.setReturnValue(InteractionResultHolder.consume(player.getItemInHand(hand)));
-        }
+        if (!stack.is(Items.WHEAT_SEEDS)) return;
+        if (!CommonConfig.ENABLE_SEED_EATING.get()) return;
+        player.startUsingItem(hand);
+        cir.setReturnValue(InteractionResultHolder.consume(player.getItemInHand(hand)));
     }
 
     // 使用动画改为进食
     @Inject(method = "getUseAnimation(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/UseAnim;", at = @At("HEAD"), cancellable = true)
     private void cmyk$useAnim(ItemStack stack, CallbackInfoReturnable<UseAnim> cir) {
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (key != null && "minecraft:wheat_seeds".equals(key.toString())) {
-            cir.setReturnValue(UseAnim.EAT);
-        }
+        if (!stack.is(Items.WHEAT_SEEDS)) return;
+        if (!CommonConfig.ENABLE_SEED_EATING.get()) return;
+        cir.setReturnValue(UseAnim.EAT);
     }
 
     // 进食用时：小麦种子50 tick
     @Inject(method = "getUseDuration(Lnet/minecraft/world/item/ItemStack;)I", at = @At("HEAD"), cancellable = true)
     private void cmyk$useDuration(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (key != null && "minecraft:wheat_seeds".equals(key.toString())) {
-            cir.setReturnValue(50);
-        }
+        if (!stack.is(Items.WHEAT_SEEDS)) return;
+        if (!CommonConfig.ENABLE_SEED_EATING.get()) return;
+        cir.setReturnValue(50);
     }
 
     // 对方块右键：非潜行改为进入进食，潜行保持原版（允许种植）
     @Inject(method = "useOn(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;", at = @At("HEAD"), cancellable = true)
     private void cmyk$useOn(UseOnContext ctx, CallbackInfoReturnable<InteractionResult> cir) {
-        Player player = ctx.getPlayer();
-        if (player == null) return;
-        ItemStack stack = ctx.getItemInHand();
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (key == null) return;
-        String id = key.toString();
-        if (!"minecraft:wheat_seeds".equals(id)) return;
+        if (!ctx.getItemInHand().is(Items.WHEAT_SEEDS)) return;
+        if (!CommonConfig.ENABLE_SEED_EATING.get()) return;
+        if (ctx.getPlayer() == null) return;
 
         // Return PASS so the game will call Item.use afterwards, where we start using/eating
         cir.setReturnValue(InteractionResult.PASS);
@@ -71,15 +64,11 @@ public abstract class SeedsEatMixin {
     // 完成进食时应用配置的饱食/饱和，并消耗物品
     @Inject(method = "finishUsingItem(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;", at = @At("HEAD"), cancellable = true)
     private void cmyk$finish(ItemStack stack, Level level, LivingEntity entity, CallbackInfoReturnable<ItemStack> cir) {
+        if (!stack.is(Items.WHEAT_SEEDS)) return;
+        if (!CommonConfig.ENABLE_SEED_EATING.get()) return;
         if (level.isClientSide || !(entity instanceof Player player)) return;
 
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (key == null) return;
-        String id = key.toString();
-        if (!"minecraft:wheat_seeds".equals(id)) return;
-
-        String foodId = id;
-        FoodConfig.FoodProperty cfg = FoodConfig.getFoodProperty(foodId);
+        FoodConfig.FoodProperty cfg = FoodConfig.getFoodProperty(stack.getItem());
         if (cfg == null) return;
 
         FoodData stats = player.getFoodData();
