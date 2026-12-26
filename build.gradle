@@ -226,6 +226,10 @@ tasks.named('jar', Jar).configure {
                     "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")])
     }
 
+    // 排除仅用于 GameTest 的测试类与测试结构模板，不随发布 JAR 分发
+    exclude 'org/cmyk/gametest/**'
+    exclude 'data/cmyk/structures/verify_empty.nbt'
+
     // This is the preferred method to reobfuscate your jar file
     finalizedBy 'reobfJar'
 }
