@@ -21,6 +21,10 @@ public class FoodEventHandler {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
+        // 饱食度/饱和度与冷却均由服务端修改并同步到客户端
+        if (player.level().isClientSide()) {
+            return;
+        }
 
         ItemStack foodStack = event.getItem();
         Item foodItem = foodStack.getItem();
@@ -29,8 +33,17 @@ public class FoodEventHandler {
         FoodConfig.FoodProperty foodProperty = FoodConfig.getFoodProperty(foodItem);
         if (foodProperty != null && props != null) {
             FoodData stats = player.getFoodData();
-            stats.setFoodLevel(stats.getFoodLevel() - props.getNutrition() + foodProperty.getHunger());
-            stats.setSaturation(stats.getSaturationLevel() - props.getSaturationModifier() + foodProperty.getSaturation());
+            // 原版进食已经按 nutrition / saturationModifier 生效，这里扣除原版增量并替换为配置值
+            int newFood = stats.getFoodLevel() - props.getNutrition() + foodProperty.getHunger();
+            newFood = Math.max(0, Math.min(20, newFood));
+
+            float vanillaSaturationGain = props.getNutrition() * props.getSaturationModifier() * 2.0F;
+            float newSaturation = stats.getSaturationLevel() - vanillaSaturationGain
+                    + Math.max(0.0F, foodProperty.getSaturation());
+            newSaturation = Math.max(0.0F, Math.min(newFood, newSaturation));
+
+            stats.setFoodLevel(newFood);
+            stats.setSaturation(newSaturation);
         }
 
         if (CommonConfig.ENABLE_FOOD_COOLDOWN.get()) {
