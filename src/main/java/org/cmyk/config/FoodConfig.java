@@ -2,6 +2,8 @@ package org.cmyk.config;
 
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.electronwill.nightconfig.core.Config;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,6 +20,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 public class FoodConfig {
 
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final Path CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("cmyk/customs/food_properties.toml");
     private static Map<String, FoodProperty> foodProperties = Collections.emptyMap();
     private static Map<Item, FoodProperty> itemProperties = Collections.emptyMap();
@@ -30,7 +33,6 @@ public class FoodConfig {
         if (!Files.exists(CONFIG_PATH)) {
             ensureParentDirectory();
             writeDefaultConfig();
-            return;
         }
 
         Map<String, FoodProperty> props = new HashMap<>();
@@ -52,6 +54,10 @@ public class FoodConfig {
                             .build());
                 }
             }
+        } catch (Exception e) {
+            LOGGER.error("Failed to load food config: {}", e.getMessage());
+            applyDefaults();
+            return;
         }
         foodProperties = props.isEmpty() ? Collections.emptyMap() : props;
         itemProperties = resolveItems(foodProperties);
@@ -140,9 +146,13 @@ public class FoodConfig {
         try {
             Files.writeString(CONFIG_PATH, defaultToml, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            e.printStackTrace();
+            LOGGER.error("Failed to write default food config: {}", e.getMessage());
         }
 
+        applyDefaults();
+    }
+
+    private static void applyDefaults() {
         Map<String, FoodProperty> runtimeDefaults = new HashMap<>();
         runtimeDefaults.put("minecraft:wheat_seeds", new FoodProperty.Builder()
                 .hunger(0).saturation(1.0f).useDuration(50).build());

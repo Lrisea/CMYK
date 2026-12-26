@@ -41,8 +41,9 @@ public class BlockDurabilityConfig {
                 writeDefaultConfig();
             } catch (IOException e) {
                 LOGGER.error("Failed to create durability config: {}", e.getMessage());
+                resetToDefaults();
+                return;
             }
-            return;
         }
 
         try (CommentedFileConfig cfg = CommentedFileConfig.of(CONFIG_PATH)) {
@@ -73,7 +74,19 @@ public class BlockDurabilityConfig {
                 List<String> list = (List<String>) cfg.get("tagCosts");
                 if (list != null) parseTagCosts(list);
             }
+        } catch (Exception e) {
+            LOGGER.error("Failed to load durability config: {}", e.getMessage());
+            resetToDefaults();
         }
+    }
+
+    private static void resetToDefaults() {
+        defaultCost = 10;
+        blockCosts.clear();
+        tagCosts.clear();
+        toolBlacklist.clear();
+        toolBlacklistItems.clear();
+        costCache.clear();
     }
 
     private static void resolveBlacklistItems(List<String> ids) {
