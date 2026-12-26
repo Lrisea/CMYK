@@ -65,6 +65,8 @@ public class FoodEventHandler {
         if (!CommonConfig.ENABLE_SEED_EATING.get()) return;
 
         Player player = event.getEntity();
+        // 潜行右键保持原版行为，允许正常种植
+        if (player.isSecondaryUseActive()) return;
         Item item = stack.getItem();
 
         if (player.getCooldowns().isOnCooldown(item)) {
