@@ -5,7 +5,6 @@
     "refmap": "cmyk.refmap.json",
     "mixins": [
         "ToolDurabilityMixin",
-        "DurabilityEnchantmentMixin",
         "SeedsEatMixin"
     ],
     "client": [],

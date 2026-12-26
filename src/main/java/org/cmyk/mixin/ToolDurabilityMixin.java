@@ -60,7 +60,9 @@ public class ToolDurabilityMixin {
                     originalTotalDamage = BlockDurabilityConfig.getDurabilityCost(targetedBlock);
                 }
 
-                int reducedDamage = Math.max(1, originalTotalDamage - unbreakingLevel);
+                // 耐久附魔统一在此处结算：每级减少 10% 耐久消耗（最高减免 90%），四舍五入且最低为 1
+                float reduction = Math.min(0.9F, unbreakingLevel * 0.1F);
+                int reducedDamage = Math.max(1, Math.round(originalTotalDamage * (1.0F - reduction)));
                 int remainingDurability = maxDamage - currentDamage;
                 int actualDamage = Math.min(reducedDamage, remainingDurability);
 
