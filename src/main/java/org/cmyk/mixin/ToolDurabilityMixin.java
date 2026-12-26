@@ -19,17 +19,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class ToolDurabilityMixin {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static boolean hurtInProgress = false;
 
     @Inject(
-        method = "hurt",
+        method = "hurt(ILnet/minecraft/util/RandomSource;Lnet/minecraft/server/level/ServerPlayer;)Z",
         at = @At("HEAD"),
         cancellable = true,
-        require = 0
+        require = 1
     )
     private void onHurt(int amount, RandomSource random, ServerPlayer player, CallbackInfoReturnable<Boolean> cir) {
-        if (hurtInProgress) return;
-
         try {
             ItemStack stack = (ItemStack)(Object)this;
 
@@ -48,35 +45,33 @@ public class ToolDurabilityMixin {
                 return;
             }
 
+            if (player == null) {
+                return;
+            }
+
             int unbreakingLevel = stack.getEnchantmentLevel(Enchantments.UNBREAKING);
 
-            if (player != null) {
-                hurtInProgress = true;
+            Block targetedBlock = BlockTracker.getTargetBlock(player);
 
-                Block targetedBlock = BlockTracker.getTargetBlock(player);
-
-                int originalTotalDamage = BlockDurabilityConfig.getDefaultCost();
-                if (targetedBlock != null) {
-                    originalTotalDamage = BlockDurabilityConfig.getDurabilityCost(targetedBlock);
-                }
-
-                // 耐久附魔统一在此处结算：每级减少 10% 耐久消耗（最高减免 90%），四舍五入且最低为 1
-                float reduction = Math.min(0.9F, unbreakingLevel * 0.1F);
-                int reducedDamage = Math.max(1, Math.round(originalTotalDamage * (1.0F - reduction)));
-                int remainingDurability = maxDamage - currentDamage;
-                int actualDamage = Math.min(reducedDamage, remainingDurability);
-
-                stack.setDamageValue(currentDamage + actualDamage);
-
-                cir.setReturnValue(false);
-                cir.cancel();
-
-                BlockTracker.clearTargetBlock(player);
+            int originalTotalDamage = BlockDurabilityConfig.getDefaultCost();
+            if (targetedBlock != null) {
+                originalTotalDamage = BlockDurabilityConfig.getDurabilityCost(targetedBlock);
             }
+
+            // 耐久附魔统一在此处结算：每级减少 10% 耐久消耗（最高减免 90%），四舍五入且最低为 1
+            float reduction = Math.min(0.9F, unbreakingLevel * 0.1F);
+            int reducedDamage = Math.max(1, Math.round(originalTotalDamage * (1.0F - reduction)));
+            int remainingDurability = maxDamage - currentDamage;
+            int actualDamage = Math.min(reducedDamage, remainingDurability);
+
+            stack.setDamageValue(currentDamage + actualDamage);
+
+            cir.setReturnValue(false);
+            cir.cancel();
+
+            BlockTracker.clearTargetBlock(player);
         } catch (Exception e) {
             LOGGER.error("ToolDurabilityMixin error: {}", e.getMessage(), e);
-        } finally {
-            hurtInProgress = false;
         }
     }
 }
