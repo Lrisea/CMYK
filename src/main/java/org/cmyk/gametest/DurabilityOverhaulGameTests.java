@@ -23,6 +23,7 @@ import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.cmyk.compat.tetra.TetraCompat;
 import org.cmyk.config.BlockDurabilityConfig;
 import org.cmyk.config.FoodConfig;
@@ -350,13 +351,13 @@ public class DurabilityOverhaulGameTests {
             FakePlayer player = newFakePlayer(level);
             player.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
 
-            // 耐久不足：钻石镐只剩 1 点耐久，石头消耗默认 10 => 速度归零
+            // 耐久不足一次消耗时不再阻止挖掘（扣除时按剩余耐久结算并损坏工具）
             ItemStack damagedPick = new ItemStack(Items.DIAMOND_PICKAXE);
             damagedPick.setDamageValue(damagedPick.getMaxDamage() - 1);
             player.setItemInHand(InteractionHand.MAIN_HAND, damagedPick);
             PlayerEvent.BreakSpeed lowDurability = new PlayerEvent.BreakSpeed(player, stone, 8.0f, pos);
             MinecraftForge.EVENT_BUS.post(lowDurability);
-            checkEquals(0.0f, lowDurability.getNewSpeed(), "low durability blocks breaking");
+            checkEquals(8.0f, lowDurability.getNewSpeed(), "low durability keeps break speed");
 
             // 新钻石镐满足 forge:stone 要求且耐久足够 => 速度保持
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
@@ -443,6 +444,34 @@ public class DurabilityOverhaulGameTests {
             boolean carrotResult = carrot.hurt(1, level.random, player);
             checkEquals(1, carrot.getDamageValue(), "blacklisted item uses vanilla hurt");
             check(!carrotResult, "blacklisted item not broken");
+
+            // 剩余耐久小于消耗：仍按方块消耗正常结算，截断到 maxDamage（不为负）并返回损坏
+            ItemStack low = new ItemStack(Items.DIAMOND_PICKAXE);
+            int maxDamage = low.getMaxDamage();
+            low.setDamageValue(maxDamage - 5);
+            BlockTracker.setTargetBlock(player, Blocks.IRON_ORE);
+            boolean lowBroken = low.hurt(1, level.random, player);
+            check(lowBroken, "low durability settles full cost and reports broken");
+            checkEquals(maxDamage, low.getDamageValue(), "low durability clamped to maxDamage (no negative durability)");
+            check(BlockTracker.getTargetBlock(player) == null, "tracker cleared after exhaustion");
+
+            // 剩余耐久恰好等于消耗（10 挖石头）：正常结算并返回损坏
+            ItemStack exact = new ItemStack(Items.DIAMOND_PICKAXE);
+            exact.setDamageValue(maxDamage - 10);
+            BlockTracker.setTargetBlock(player, Blocks.STONE);
+            boolean exactBroken = exact.hurt(1, level.random, player);
+            check(exactBroken, "exact durability settles cost and reports broken");
+            checkEquals(maxDamage, exact.getDamageValue(), "exact durability damage equals maxDamage");
+
+            // 通过 hurtAndBreak 调用：损坏返回 true，由原版移除工具并触发回调
+            ItemStack viaHurtAndBreak = new ItemStack(Items.DIAMOND_PICKAXE);
+            viaHurtAndBreak.setDamageValue(maxDamage - 5);
+            BlockTracker.setTargetBlock(player, Blocks.IRON_ORE);
+            boolean[] callbackInvoked = {false};
+            viaHurtAndBreak.hurtAndBreak(1, player, entity -> callbackInvoked[0] = true);
+            check(viaHurtAndBreak.isEmpty(), "broken tool removed by vanilla hurtAndBreak");
+            check(callbackInvoked[0], "onBroken callback invoked");
+            check(BlockTracker.getTargetBlock(player) == null, "tracker cleared after broken hurt");
         });
         helper.succeed();
     }
@@ -452,6 +481,9 @@ public class DurabilityOverhaulGameTests {
         withConfigs(Map.of(TETRA_CFG, TETRA_TOML), TetraToolConfig::reloadFromFile, () -> {
             check(TetraCompat.isTetraLoaded(), "tetra should be loaded in dev runtime");
             check(!TetraCompat.isTetraTool(new ItemStack(Items.DIAMOND_PICKAXE)), "vanilla pickaxe is not tetra tool");
+            var tetraItem = ForgeRegistries.ITEMS.getValue(new ResourceLocation("tetra", "modular_single"));
+            check(tetraItem != null, "tetra modular_single item registered");
+            check(TetraCompat.isTetraTool(new ItemStack(tetraItem)), "tetra modular item detected as tetra tool");
 
             ResourceLocation overworld = new ResourceLocation("minecraft", "overworld");
             TetraToolConfig.Requirement stoneReq = TetraToolConfig.getRequirement(Blocks.STONE, overworld);

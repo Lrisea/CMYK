@@ -20,7 +20,7 @@ public class CommonConfig {
         );
 
         ENABLE_DURABILITY = builder
-                .comment("工具耐久消耗系统：挖掘方块时工具消耗额外耐久，耐久不足则阻止挖掘")
+                .comment("工具耐久消耗系统：挖掘方块时工具消耗额外耐久，剩余耐久不足时按剩余耐久扣除并在耗尽后损坏")
                 .define("enableDurability", true);
 
         ENABLE_TETRA_TOOL_CHECK = builder

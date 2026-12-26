@@ -6,6 +6,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
+import org.cmyk.compat.tetra.TetraCompat;
 import org.cmyk.config.BlockDurabilityConfig;
 import org.cmyk.util.BlockTracker;
 import org.cmyk.durability_overhaul.CMYKDurabilityOverhaul;
@@ -41,10 +42,6 @@ public class ToolDurabilityMixin {
             int currentDamage = stack.getDamageValue();
             int maxDamage = stack.getMaxDamage();
 
-            if (currentDamage >= maxDamage - 1) {
-                return;
-            }
-
             if (player == null) {
                 return;
             }
@@ -61,12 +58,17 @@ public class ToolDurabilityMixin {
             // 耐久附魔统一在此处结算：每级减少 10% 耐久消耗（最高减免 90%），四舍五入且最低为 1
             float reduction = Math.min(0.9F, unbreakingLevel * 0.1F);
             int reducedDamage = Math.max(1, Math.round(originalTotalDamage * (1.0F - reduction)));
-            int remainingDurability = maxDamage - currentDamage;
-            int actualDamage = Math.min(reducedDamage, remainingDurability);
+            // 正常结算本次消耗并按上限截断，避免出现负耐久：
+            // 普通工具到达 maxDamage 后返回 true，由原版 hurtAndBreak 执行损坏移除/回调；
+            // Tetra 工具到达自身损坏阈值（maxDamage - 1）后保留物品，可放回加工台修复
+            boolean tetraTool = TetraCompat.isTetraTool(stack);
+            int damageCap = tetraTool ? Math.max(0, maxDamage - 1) : maxDamage;
+            int newDamage = Math.min(damageCap, currentDamage + reducedDamage);
 
-            stack.setDamageValue(currentDamage + actualDamage);
+            stack.setDamageValue(newDamage);
 
-            cir.setReturnValue(false);
+            boolean broken = !tetraTool && newDamage >= maxDamage;
+            cir.setReturnValue(broken);
             cir.cancel();
 
             BlockTracker.clearTargetBlock(player);

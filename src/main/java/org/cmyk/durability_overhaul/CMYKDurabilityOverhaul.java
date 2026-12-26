@@ -108,15 +108,6 @@ public class CMYKDurabilityOverhaul {
                 }
             }
         }
-
-        if (!canApplyDurabilitySystem(blockState, pos, player)) return;
-
-        int currentDurability = heldItem.getMaxDamage() - heldItem.getDamageValue();
-        int requiredDurability = BlockDurabilityConfig.getDurabilityCost(brokenBlock);
-
-        if (currentDurability < requiredDurability) {
-            event.setNewSpeed(0);
-        }
     }
 
     @SubscribeEvent

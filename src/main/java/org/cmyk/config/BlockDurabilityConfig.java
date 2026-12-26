@@ -126,7 +126,7 @@ public class BlockDurabilityConfig {
     private static void writeDefaultConfig() {
         String defaultToml = """
             # 工具耐久消耗配置
-            # 挖掘方块时工具将额外消耗耐久，耐久不足则阻止挖掘
+            # 挖掘方块时工具将额外消耗耐久，剩余耐久不足时按剩余耐久扣除并在耗尽后损坏
             #
             # defaultCost   = 默认耐久消耗，未在下方单独配置的方块使用此值
             # toolBlacklist = 工具黑名单，列表中的物品不受耐久系统影响
