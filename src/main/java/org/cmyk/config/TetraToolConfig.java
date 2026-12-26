@@ -83,6 +83,7 @@ public class TetraToolConfig {
         parsedTagRequirements.clear();
         dimensionRequirements.clear();
         blockRequirementCache.clear();
+        defaultRequirements = new Requirement();
 
         if (config.contains("defaultRequirements")) {
             defaultRequirements = parseRequirement(config.get("defaultRequirements"));
@@ -170,18 +171,37 @@ public class TetraToolConfig {
             minEfficiency = 1.0
             minTier = 1
             requiredModules = ["pickaxe"]
-            preventBareHand = true
             denyMessage = "需要镐类工具"
 
-            [tagRequirements."minecraft:mineable/axe"]
-            minEfficiency = 1.0
-            requiredModules = ["axe"]
+            [blockRequirements."minecraft:iron_ore"]
+            minEfficiency = 3.0
+            minTier = 2
+            requiredModules = ["pickaxe"]
+            denyMessage = "需要更高效的镐类工具才能挖掘此方块"
+
+            [blockRequirements."minecraft:diamond_ore"]
+            minEfficiency = 5.0
+            minTier = 3
+            requiredModules = ["pickaxe"]
+            denyMessage = "需要钻石级别或更高的镐类工具"
 
             [tagRequirements."minecraft:logs"]
             minEfficiency = 1.0
             requiredModules = ["axe"]
             preventBareHand = true
             denyMessage = "需要斧头工具"
+
+            [tagRequirements."minecraft:mineable/pickaxe"]
+            minEfficiency = 1.0
+            requiredModules = ["pickaxe"]
+
+            [tagRequirements."minecraft:mineable/axe"]
+            minEfficiency = 1.0
+            requiredModules = ["axe"]
+
+            [tagRequirements."minecraft:mineable/shovel"]
+            minEfficiency = 1.0
+            requiredModules = ["shovel"]
             """;
         try {
             Files.writeString(CONFIG_PATH, defaultToml, StandardCharsets.UTF_8);
@@ -203,7 +223,12 @@ public class TetraToolConfig {
         if (blockReq != NO_BLOCK_REQUIREMENT) {
             return blockReq;
         }
-        return getDimensionRequirement(dimension);
+        Requirement dimReq = getDimensionRequirement(dimension);
+        return dimReq != null ? dimReq : defaultRequirements;
+    }
+
+    public static Requirement getDefaultRequirements() {
+        return defaultRequirements;
     }
 
     private static Requirement computeBlockRequirement(Block block) {
@@ -226,11 +251,6 @@ public class TetraToolConfig {
         return NO_BLOCK_REQUIREMENT;
     }
 
-    public static Requirement resolveRequirement(Block block, ResourceLocation dimension) {
-        Requirement req = getRequirement(block, dimension);
-        return req != null ? req : defaultRequirements;
-    }
-
     private static Requirement getDimensionRequirement(ResourceLocation dimension) {
         if (dimension != null) {
             return dimensionRequirements.get(dimension);
@@ -239,6 +259,10 @@ public class TetraToolConfig {
     }
 
     public static boolean hasSpecificRequirement(Block block, ResourceLocation dimension) {
-        return getRequirement(block, dimension) != null;
+        Requirement blockReq = blockRequirementCache.computeIfAbsent(block, TetraToolConfig::computeBlockRequirement);
+        if (blockReq != NO_BLOCK_REQUIREMENT) {
+            return true;
+        }
+        return getDimensionRequirement(dimension) != null;
     }
 }

@@ -1,5 +1,28 @@
 # 更新日志
 
+## 未发布
+
+### 功能修复
+
+- **小麦种子进食**：非潜行右键进入进食，潜行时保持原版种植；`useDuration` 配置项现在生效（未配置或 ≤0 时回退 50 tick）。
+- **食物属性覆写**：饱和度改为扣除原版实际增量（`nutrition * saturationModifier * 2`）后替换为配置值；饱食度限制在 `[0, 20]`、饱和度限制在 `[0, 饱食度]`；仅在服务端修改数值与冷却。
+- **耐久附魔统一**：删除冲突的 `DurabilityEnchantmentMixin`，统一在 `ToolDurabilityMixin` 结算为每级减少 10% 耐久消耗（最高减免 90%，四舍五入，最低 1 点）。
+- **Tetra 挖掘要求**：`defaultRequirements` 现在会作为最终回退生效，与配置注释中的优先级一致；`tagCosts` 改为有序匹配，默认配置将更具体的标签（深板岩矿、矿辞、原木）放在通用工具标签之前。
+- **首次启动配置**：首次生成默认配置后立即解析生效；配置文件损坏时记录日志并回退默认值，不再残留旧缓存。
+
+### 重构与清理
+
+- **Tetra 兼容**：改为编译期调用 Tetra API（`ModularItem`、`ToolData`），移除全部反射逻辑。
+- **Mixin 健壮性**：移除 `ToolDurabilityMixin` 的非线程安全静态递归标志，使用完整方法描述符并设置 `require = 1`，签名变化时启动即报错。
+- **配置与资源**：移除未生效的 `defaultConfig/*.json` 遗留资源，将默认 TOML 内容同步为完整黑名单与方块/标签/工具要求；清理模板日志、空壳 `ClientModEvents`、未使用的 `resolveRequirement`，重命名配置重载监听方法。
+
+### 测试与仓库
+
+- 新增永久 GameTest 套件（8 项）并接入 GitHub Actions（push/PR 到 `main` 时运行 `runGameTestServer`），测试代码与测试结构不进入发布 JAR。
+- 修复 `.gitignore` 编码（UTF-16 → UTF-8），移除 `bin/`、`.gradle/` 的版本跟踪。
+- Release 工作流仅在推送 `v*.*.*` 标签时触发，校验标签与 `gradle.properties` 版本一致，并从 `CHANGELOG.md` 提取对应版本章节作为 Release 说明。
+- 补全 `README.md` 使用与配置说明。
+
 ## 0.8.16.3
 
 ### 性能优化

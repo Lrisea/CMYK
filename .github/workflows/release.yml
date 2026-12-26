@@ -39,13 +39,36 @@ jobs:
       - name: Make Gradle scripts executable
         run: chmod +x ./gradlew
 
-      # 步骤 4: 执行 Gradle 构建任务
+      # 步骤 4: 校验标签版本与 gradle.properties 中的 mod_version 一致
+      - name: Verify tag matches mod version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          MOD_VERSION=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
+          if [ "$VERSION" != "$MOD_VERSION" ]; then
+            echo "Tag version ($VERSION) does not match mod_version ($MOD_VERSION)" >&2
+            exit 1
+          fi
+
+      # 步骤 5: 执行 Gradle 构建任务
       # 通常 'build' 任务会生成位于 'build/libs/' 目录下的 JAR 文件
       # 请根据您的实际构建输出调整此命令和文件路径
       - name: Build with Gradle
         run: ./gradlew build
 
-      # 步骤 5: 创建 GitHub Release
+      # 步骤 6: 从 CHANGELOG.md 提取当前标签版本对应的章节
+      - name: Extract changelog section
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v ver="$VERSION" '
+            $0 == "## " ver || index($0, "## " ver " ") == 1 { found = 1; print; next }
+            found && substr($0, 1, 3) == "## " { exit }
+            found { print }
+          ' CHANGELOG.md > release_body.md
+          if [ ! -s release_body.md ]; then
+            cp CHANGELOG.md release_body.md
+          fi
+
+      # 步骤 7: 创建 GitHub Release
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
@@ -53,8 +76,8 @@ jobs:
           tag_name: ${{ github.ref_name }}
           # Release 标题，这里使用标签名
           name: Release ${{ github.ref_name }}
-          # 从 CHANGELOG.md 文件中读取内容作为 Release 描述
-          body_path: ./CHANGELOG.md
+          # 使用当前标签版本对应的 CHANGELOG 章节作为 Release 描述
+          body_path: ./release_body.md
           # 指定要上传到 Release 的文件，这里是构建生成的 JAR 文件
           # 请根据您的实际 JAR 文件名和路径调整 'build/libs/*.jar'
           # 例如: build/libs/my-mod-1.0.0.jar

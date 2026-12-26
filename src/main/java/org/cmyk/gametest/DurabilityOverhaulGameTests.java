@@ -210,9 +210,12 @@ public class DurabilityOverhaulGameTests {
             check(log.isPreventBareHand(), "oak_log prevents bare hand");
             checkEquals(3.0f, log.getMinEfficiency(), "oak_log minEfficiency");
 
-            check(TetraToolConfig.getRequirement(Blocks.DIRT, overworld) == null, "dirt overworld has no requirement");
+            check(!TetraToolConfig.hasSpecificRequirement(Blocks.DIRT, overworld), "dirt overworld has no specific requirement");
+            check(TetraToolConfig.getRequirement(Blocks.DIRT, overworld) == TetraToolConfig.getDefaultRequirements(),
+                    "dirt overworld falls back to default requirements");
             TetraToolConfig.Requirement dirtNether = TetraToolConfig.getRequirement(Blocks.DIRT, nether);
-            check(dirtNether != null, "dirt nether falls back to dimension requirement");
+            check(dirtNether != null && dirtNether != TetraToolConfig.getDefaultRequirements(),
+                    "dirt nether falls back to dimension requirement");
             checkEquals(2, dirtNether.getMinTier(), "nether minTier");
 
             check(TetraToolConfig.getRequirement(Blocks.STONE, overworld) == stone, "stone requirement cached instance");

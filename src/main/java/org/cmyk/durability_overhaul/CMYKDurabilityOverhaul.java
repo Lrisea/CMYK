@@ -7,7 +7,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -16,7 +15,6 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
@@ -61,7 +59,6 @@ public class CMYKDurabilityOverhaul {
     }
     
     private void commonSetup(final FMLCommonSetupEvent event) {
-        LOGGER.info("HELLO FROM COMMON SETUP");
         LOGGER.info("CMYK Durability Overhaul mod initialized");
         FoodConfig.loadConfig();
         BlockDurabilityConfig.loadConfig();
@@ -160,20 +157,9 @@ public class CMYKDurabilityOverhaul {
         player.displayClientMessage(denyMsg, true);
     }
     
-    // You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent
-    @Mod.EventBusSubscriber(modid = MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-    public static class ClientModEvents {
-
-        @SubscribeEvent
-        public static void onClientSetup(FMLClientSetupEvent event) {
-            // Some client setup code
-            LOGGER.info("HELLO FROM CLIENT SETUP");
-        }
-    }
-
-    // 玩家退出时清理 BlockTracker 残留数据
+    // 服务器资源重载（/reload）时重新读取自定义配置
     @SubscribeEvent
-    public void onResourceReload(AddReloadListenerEvent event) {
+    public void onAddReloadListener(AddReloadListenerEvent event) {
         TetraToolConfig.reloadFromFile();
         BlockDurabilityConfig.reloadFromFile();
         FoodConfig.reloadFromFile();

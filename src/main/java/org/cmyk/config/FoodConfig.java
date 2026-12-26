@@ -124,7 +124,7 @@ public class FoodConfig {
             try {
                 Files.createDirectories(parent);
             } catch (IOException e) {
-                e.printStackTrace();
+                LOGGER.error("Failed to create food config directory: {}", e.getMessage());
             }
         }
     }

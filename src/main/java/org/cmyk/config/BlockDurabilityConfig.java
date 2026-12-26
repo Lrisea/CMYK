@@ -1,6 +1,5 @@
 package org.cmyk.config;
 
-import com.electronwill.nightconfig.core.Config;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
@@ -23,7 +22,7 @@ public class BlockDurabilityConfig {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Path CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("cmyk/customs/durability_costs.toml");
     private static final Map<String, Integer> blockCosts = new HashMap<>();
-    private static final Map<TagKey<Block>, Integer> tagCosts = new HashMap<>();
+    private static final Map<TagKey<Block>, Integer> tagCosts = new LinkedHashMap<>();
     private static final Set<String> toolBlacklist = new HashSet<>();
     private static final Set<Item> toolBlacklistItems = ConcurrentHashMap.newKeySet();
     private static final Map<Block, Integer> costCache = new ConcurrentHashMap<>();
@@ -134,20 +133,57 @@ public class BlockDurabilityConfig {
             # blockCosts    = 方块耐久消耗（精确匹配），格式: ["modid:block_id=消耗值"]
             # tagCosts      = 标签耐久消耗（标签匹配），格式: ["modid:tag=消耗值"]
             #                 优先级: blockCosts > tagCosts > defaultCost
+            #                 多个标签同时匹配时按列表从上到下优先，请将更具体的标签放在前面
 
             defaultCost = 10
 
             toolBlacklist = [
+                "minecraft:fishing_rod",
                 "minecraft:carrot_on_a_stick",
-                "minecraft:warped_fungus_on_a_stick"
+                "minecraft:warped_fungus_on_a_stick",
+                "apotheosis:potion_charm"
             ]
 
             blockCosts = [
-                "minecraft:iron_ore=50",
+                "minecraft:coal_ore=20",
+                "minecraft:deepslate_coal_ore=50",
+                "minecraft:iron_ore=70",
+                "minecraft:deepslate_iron_ore=140",
+                "minecraft:zinc_ore=60",
+                "minecraft:deepslate_zinc_ore=150",
+                "minecraft:copper_ore=50",
+                "minecraft:deepslate_copper_ore=100",
+                "minecraft:gold_ore=100",
+                "minecraft:deepslate_gold_ore=200",
+                "minecraft:lapis_ore=80",
+                "minecraft:deepslate_lapis_ore=160",
+                "minecraft:diamond_ore=500",
+                "minecraft:deepslate_diamond_ore=500",
+                "minecraft:redstone_ore=60",
+                "minecraft:deepslate_redstone_ore=100",
+                "minecraft:emerald_ore=300",
+                "minecraft:deepslate_emerald_ore=300",
+                "minecraft:nether_gold_ore=200",
+                "minecraft:nether_quartz_ore=1000",
+                "minecraft:blackstone=200",
+                "minecraft:gilded_blackstone=200",
+                "minecraft:cobweb=50",
+                "minecraft:reinforced_deepslate=5000",
+                "minecraft:bedrock=2000",
+                "tetra:forged_wall=100",
+                "tetra:forged_fence=100",
+                "tetra:forged_platform=100",
+                "tetra:forged_platform_slab=100",
+                "tetra:seeping_bedrock=2000"
             ]
 
             tagCosts = [
-                "minecraft:logs=15"
+                "minecraft:deepslate_ores=200",
+                "minecraft:ores=100",
+                "minecraft:logs=15",
+                "minecraft:mineable/pickaxe=10",
+                "minecraft:mineable/axe=10",
+                "minecraft:mineable/shovel=10"
             ]
             """;
         try {
