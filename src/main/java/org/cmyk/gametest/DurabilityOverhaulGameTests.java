@@ -10,6 +10,9 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.TransientCraftingContainer;
@@ -41,7 +44,11 @@ import org.cmyk.durability_overhaul.CMYKDurabilityOverhaul;
 import org.cmyk.event.TetraToolCheckHandler;
 import org.cmyk.recipe.TetraDoubleHammerIngredient;
 import org.cmyk.util.BlockTracker;
+import se.mickelus.tetra.effect.ItemEffect;
+import se.mickelus.tetra.effect.ItemEffectHandler;
+import se.mickelus.tetra.effect.potion.BleedingPotionEffect;
 import se.mickelus.tetra.items.modular.IModularItem;
+import se.mickelus.tetra.module.ItemModuleMajor;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -606,12 +613,56 @@ public class DurabilityOverhaulGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = TEMPLATE, templateNamespace = TEMPLATE_NS, timeoutTicks = 200)
+    public void tetraBleedingAffectsUndead(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ItemStack spear = buildSerratedSpear();
+        check(spear.getItem() instanceof IModularItem, "modular_single should implement IModularItem");
+        checkEquals(1, ((IModularItem) spear.getItem()).getEffectLevel(spear, ItemEffect.bleeding),
+                "serrated spearhead grants bleeding level 1");
+
+        FakePlayer player = newFakePlayer(level);
+        BlockPos base = helper.absolutePos(new BlockPos(0, 1, 0));
+
+        Zombie zombie = EntityType.ZOMBIE.create(level);
+        check(zombie != null, "zombie created");
+        zombie.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0.0f, 0.0f);
+        level.addFreshEntity(zombie);
+
+        Cow cow = EntityType.COW.create(level);
+        check(cow != null, "cow created");
+        cow.moveTo(base.getX() + 1.5, base.getY(), base.getZ() + 0.5, 0.0f, 0.0f);
+        level.addFreshEntity(cow);
+
+        // Tetra 原始流血判定为 30% 概率，循环调用直到命中，避免依赖随机结果
+        for (int i = 0; i < 100 && !zombie.hasEffect(BleedingPotionEffect.instance); i++) {
+            ItemEffectHandler.applyHitEffects(spear, zombie, player);
+        }
+        for (int i = 0; i < 100 && !cow.hasEffect(BleedingPotionEffect.instance); i++) {
+            ItemEffectHandler.applyHitEffects(spear, cow, player);
+        }
+
+        check(zombie.hasEffect(BleedingPotionEffect.instance), "undead should receive bleeding");
+        check(cow.hasEffect(BleedingPotionEffect.instance), "non-undead still receives bleeding");
+        helper.succeed();
+    }
+
     private static ItemStack buildDoubleHammer(String headVariant, String handleVariant) {
         Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("tetra", "modular_double"));
         ItemStack stack = new ItemStack(item);
         IModularItem.putModuleInSlot(stack, "double/head_left", "double/basic_hammer_left", headVariant);
         IModularItem.putModuleInSlot(stack, "double/head_right", "double/basic_hammer_right", headVariant);
         IModularItem.putModuleInSlot(stack, "double/handle", "double/basic_handle", handleVariant);
+        return stack;
+    }
+
+    // 带 serrated 强化（流血 I）的 Tetra 长矛，用于验证亡灵流血
+    private static ItemStack buildSerratedSpear() {
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("tetra", "modular_single"));
+        ItemStack stack = new ItemStack(item);
+        IModularItem.putModuleInSlot(stack, "single/head", "single/spearhead", "spearhead/iron");
+        IModularItem.putModuleInSlot(stack, "single/handle", "single/basic_handle", "basic_handle/iron");
+        ItemModuleMajor.addImprovement(stack, "single/head", "spearhead/serrated", 1);
         return stack;
     }
 }

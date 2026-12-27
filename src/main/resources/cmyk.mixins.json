@@ -5,7 +5,8 @@
     "refmap": "cmyk.refmap.json",
     "mixins": [
         "ToolDurabilityMixin",
-        "SeedsEatMixin"
+        "SeedsEatMixin",
+        "TetraBleedingUndeadMixin"
     ],
     "client": [],
     "injectors": {
