@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "H",
+    "L"
+  ],
+  "key": {
+    "H": {
+      "type": "cmyk:tetra_double_hammer",
+      "module": "double/basic_hammer",
+      "display": {
+        "item": "tetra:modular_double",
+        "nbt": "{id:\"00000000-0000-0000-0000-000000000000\",\"double/head_left\":\"double/basic_hammer_left\",\"double/basic_hammer_left_material\":\"basic_hammer/iron\",\"double/head_right\":\"double/basic_hammer_right\",\"double/basic_hammer_right_material\":\"basic_hammer/iron\",\"double/handle\":\"double/basic_handle\",\"double/basic_handle_material\":\"basic_handle/spruce\"}"
+      }
+    },
+    "L": {
+      "tag": "minecraft:logs"
+    }
+  },
+  "result": {
+    "item": "minecraft:crafting_table"
+  }
+}

@@ -25,6 +25,7 @@ import org.cmyk.event.FoodEventHandler;
 import org.cmyk.config.CommonConfig;
 import org.cmyk.config.TetraToolConfig;
 import org.cmyk.event.TetraToolCheckHandler;
+import org.cmyk.recipe.ModIngredients;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraft.network.chat.Component;
@@ -52,6 +53,7 @@ public class CMYKDurabilityOverhaul {
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.register(new FoodEventHandler());
+        ModIngredients.register();
         TetraToolConfig.loadConfig();
 
         // Register Forge COMMON config (generates toml in config/cmyk/common.toml)

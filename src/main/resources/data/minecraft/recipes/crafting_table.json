@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FA ",
+    "IL ",
+    "   "
+  ],
+  "key": {
+    "F": {
+      "item": "minecraft:flint"
+    },
+    "A": {
+      "tag": "minecraft:logs"
+    },
+    "I": {
+      "tag": "forge:nuggets"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    }
+  },
+  "result": {
+    "item": "minecraft:crafting_table"
+  }
+}

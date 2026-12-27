@@ -1,16 +1,25 @@
 package org.cmyk.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.food.FoodData;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.TransientCraftingContainer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,7 +39,9 @@ import org.cmyk.config.FoodConfig;
 import org.cmyk.config.TetraToolConfig;
 import org.cmyk.durability_overhaul.CMYKDurabilityOverhaul;
 import org.cmyk.event.TetraToolCheckHandler;
+import org.cmyk.recipe.TetraDoubleHammerIngredient;
 import org.cmyk.util.BlockTracker;
+import se.mickelus.tetra.items.modular.IModularItem;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -502,5 +513,105 @@ public class DurabilityOverhaulGameTests {
                     "bare hand fails log check");
         });
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, templateNamespace = TEMPLATE_NS, timeoutTicks = 200)
+    public void craftingTableFromDoubleHammer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ResourceLocation recipeId = new ResourceLocation("cmyk", "crafting_table_from_hammer");
+
+        var recipe = level.getRecipeManager().byKey(recipeId).orElse(null);
+        check(recipe instanceof ShapedRecipe, "recipe should load as crafting_shaped: " + recipeId);
+        ShapedRecipe shaped = (ShapedRecipe) recipe;
+
+        Ingredient hammerIngredient = shaped.getIngredients().get(0);
+        Ingredient logIngredient = shaped.getIngredients().get(1);
+
+        ItemStack ironHammer = buildDoubleHammer("basic_hammer/iron", "basic_handle/spruce");
+        ItemStack stoneHammer = buildDoubleHammer("basic_hammer/stone", "basic_handle/oak");
+        check(hammerIngredient.test(ironHammer), "iron double hammer matches");
+        check(hammerIngredient.test(stoneHammer), "stone double hammer matches (any material)");
+        check(!hammerIngredient.test(new ItemStack(Items.DIAMOND_AXE)), "vanilla axe does not match");
+        check(!hammerIngredient.test(new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("tetra", "modular_double")))),
+                "double headed item without head modules does not match");
+
+        ItemStack[] display = hammerIngredient.getItems();
+        check(display.length == 1 && display[0].is(ironHammer.getItem()), "display item present for recipe viewers");
+        CompoundTag displayTag = display[0].getTag();
+        check(displayTag != null, "display item carries nbt");
+        check(displayTag.contains("double/handle") && displayTag.contains("double/basic_handle_material"),
+                "display item has handle modules for model resolution");
+        check(hammerIngredient.test(display[0].copy()), "display item matches the ingredient itself");
+
+        // 客户端同步：自定义原料类型需要能完整往返
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        hammerIngredient.toNetwork(buffer);
+        Ingredient synced = Ingredient.fromNetwork(buffer);
+        check(synced instanceof TetraDoubleHammerIngredient, "ingredient serializes as cmyk:tetra_double_hammer");
+        check(synced.test(stoneHammer), "synced ingredient still matches any material");
+        check(synced.getItems().length == 1 && synced.getItems()[0].is(ironHammer.getItem()),
+                "synced ingredient keeps the display item");
+
+        check(logIngredient.test(new ItemStack(Items.OAK_LOG)), "oak log matches minecraft:logs");
+        check(logIngredient.test(new ItemStack(Items.SPRUCE_LOG)), "spruce log matches minecraft:logs");
+
+        FakePlayer player = newFakePlayer(level);
+        TransientCraftingContainer container = new TransientCraftingContainer(new CraftingMenu(0, player.getInventory()), 1, 2);
+        container.setItem(0, ironHammer);
+        container.setItem(1, new ItemStack(Items.OAK_LOG));
+        check(shaped.matches(container, level), "recipe matches hammer above log");
+        ItemStack result = shaped.assemble(container, level.registryAccess());
+        check(result.is(Items.CRAFTING_TABLE), "result is crafting table: " + result);
+
+        container.setItem(0, new ItemStack(Items.OAK_LOG));
+        container.setItem(1, ironHammer);
+        check(!shaped.matches(container, level), "recipe requires hammer above log");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, templateNamespace = TEMPLATE_NS, timeoutTicks = 200)
+    public void craftingTableRecipeReplacement(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ResourceLocation vanillaId = new ResourceLocation("minecraft", "crafting_table");
+
+        var recipe = level.getRecipeManager().byKey(vanillaId).orElse(null);
+        check(recipe instanceof ShapedRecipe, "minecraft:crafting_table should be overridden by a shaped recipe");
+        ShapedRecipe shaped = (ShapedRecipe) recipe;
+        long filled = shaped.getIngredients().stream().filter(ingredient -> ingredient.getItems().length > 0).count();
+        checkEquals(4L, filled, "new crafting table recipe has 4 ingredients");
+
+        FakePlayer player = newFakePlayer(level);
+        TransientCraftingContainer container = new TransientCraftingContainer(new CraftingMenu(0, player.getInventory()), 3, 3);
+        // 图案 F A / I L
+        container.setItem(0, new ItemStack(Items.FLINT));
+        container.setItem(1, new ItemStack(Items.OAK_LOG));
+        container.setItem(3, new ItemStack(Items.IRON_NUGGET));
+        container.setItem(4, new ItemStack(Items.LEATHER));
+        check(shaped.matches(container, level), "flint/log/nugget/leather layout matches");
+        check(shaped.assemble(container, level.registryAccess()).is(Items.CRAFTING_TABLE), "new recipe outputs crafting table");
+
+        var resolved = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, container, level).orElse(null);
+        check(resolved != null && resolved.getId().equals(vanillaId),
+                "recipe manager resolves minecraft:crafting_table for the new layout");
+
+        // 原版四木板配方应不再产出工作台
+        TransientCraftingContainer planks = new TransientCraftingContainer(new CraftingMenu(1, player.getInventory()), 3, 3);
+        planks.setItem(0, new ItemStack(Items.OAK_PLANKS));
+        planks.setItem(1, new ItemStack(Items.OAK_PLANKS));
+        planks.setItem(3, new ItemStack(Items.OAK_PLANKS));
+        planks.setItem(4, new ItemStack(Items.OAK_PLANKS));
+        var plankRecipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, planks, level).orElse(null);
+        check(plankRecipe == null || !plankRecipe.getResultItem(level.registryAccess()).is(Items.CRAFTING_TABLE),
+                "vanilla 4 planks no longer craft a crafting table");
+        helper.succeed();
+    }
+
+    private static ItemStack buildDoubleHammer(String headVariant, String handleVariant) {
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("tetra", "modular_double"));
+        ItemStack stack = new ItemStack(item);
+        IModularItem.putModuleInSlot(stack, "double/head_left", "double/basic_hammer_left", headVariant);
+        IModularItem.putModuleInSlot(stack, "double/head_right", "double/basic_hammer_right", headVariant);
+        IModularItem.putModuleInSlot(stack, "double/handle", "double/basic_handle", handleVariant);
+        return stack;
     }
 }
