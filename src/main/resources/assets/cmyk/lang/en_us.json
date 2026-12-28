@@ -4,5 +4,6 @@
     "cmyk.tool_check.module_missing": "Missing required module: %s",
     "cmyk.tool_check.bare_hand": "Cannot mine this block with bare hands",
     "cmyk.tool_check.default_deny": "Tool does not meet mining requirements",
-    "cmyk.tool_check.separator": "%s — %s"
+    "cmyk.tool_check.separator": "%s — %s",
+    "emi.cmyk.dimension_min_tier.description": "Mining in %s requires a tool tier of at least %s"
 }

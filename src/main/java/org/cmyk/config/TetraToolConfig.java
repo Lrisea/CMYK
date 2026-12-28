@@ -31,7 +31,7 @@ public class TetraToolConfig {
     private static Requirement defaultRequirements = new Requirement();
     private static final Map<ResourceLocation, Requirement> blockRequirements = new HashMap<>();
     private static final Map<TagKey<Block>, Requirement> parsedTagRequirements = new LinkedHashMap<>();
-    private static final Map<ResourceLocation, Requirement> dimensionRequirements = new HashMap<>();
+    private static final Map<ResourceLocation, Requirement> dimensionRequirements = new ConcurrentHashMap<>();
     private static final Map<Block, Requirement> blockRequirementCache = new ConcurrentHashMap<>();
 
     public static class Requirement {
@@ -269,6 +269,13 @@ public class TetraToolConfig {
             return dimensionRequirements.get(dimension);
         }
         return null;
+    }
+
+    /**
+     * 获取当前配置的全部维度挖掘要求快照，供 EMI 等展示集成动态读取。
+     */
+    public static Map<ResourceLocation, Requirement> getDimensionRequirements() {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(dimensionRequirements));
     }
 
     public static boolean hasSpecificRequirement(Block block, ResourceLocation dimension) {

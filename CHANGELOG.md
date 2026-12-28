@@ -11,6 +11,10 @@
 - **维度挖掘等级限制**：`dimensionRequirements` 仅对具有硬度（`hardness > 0`）的方块生效，火焰、菌索等硬度为 0 的方块不再被维度要求拦截，可徒手点灭/破坏。
 - **移除提示**：删除无法破坏方块时的动作栏提示及其冷却状态管理，仅保留阻止挖掘逻辑。
 
+### 新增
+
+- **EMI 集成**：新增 `CmykEmiPlugin`，为配置了 `minTier` 的维度注册 EMI info 页面，描述文字动态读取配置中的目标维度与最低工具等级；`TetraToolConfig` 提供 `getDimensionRequirements()` 快照。EMI 为可选编译期依赖，未安装时不加载插件类。
+
 ## 0.8.16.7
 
 ### 问题修复

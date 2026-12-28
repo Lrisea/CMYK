@@ -4,5 +4,6 @@
     "cmyk.tool_check.module_missing": "缺少必要模块: %s",
     "cmyk.tool_check.bare_hand": "不能空手挖掘此方块",
     "cmyk.tool_check.default_deny": "工具不符合挖掘要求",
-    "cmyk.tool_check.separator": "%s — %s"
+    "cmyk.tool_check.separator": "%s — %s",
+    "emi.cmyk.dimension_min_tier.description": "在 %s 中挖掘方块至少需要工具等级 %s"
 }
