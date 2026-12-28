@@ -98,7 +98,8 @@ public class CMYKDurabilityOverhaul {
 
         if (CommonConfig.ENABLE_TETRA_TOOL_CHECK.get()) {
             ResourceLocation dimension = player.level().dimension().location();
-            TetraToolConfig.Requirement req = TetraToolConfig.getRequirement(brokenBlock, dimension);
+            float hardness = blockState.getDestroySpeed(player.level(), pos);
+            TetraToolConfig.Requirement req = TetraToolConfig.getRequirement(brokenBlock, dimension, hardness);
             if (req != null) {
                 Component denyMsg = TetraToolCheckHandler.check(
                         player, heldItem, brokenBlock, blockState, req);
@@ -133,7 +134,8 @@ public class CMYKDurabilityOverhaul {
         BlockState blockState = player.level().getBlockState(pos);
         Block block = blockState.getBlock();
 
-        TetraToolConfig.Requirement req = TetraToolConfig.getRequirement(block, player.level().dimension().location());
+        float hardness = blockState.getDestroySpeed(player.level(), pos);
+        TetraToolConfig.Requirement req = TetraToolConfig.getRequirement(block, player.level().dimension().location(), hardness);
         if (req == null) return;
         ItemStack heldItem = player.getMainHandItem();
         Component denyMsg = TetraToolCheckHandler.check(player, heldItem, block, blockState, req);

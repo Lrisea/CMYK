@@ -150,6 +150,7 @@ public class TetraToolConfig {
             # [tagRequirements."modid:tag"]                 标签匹配
             #
             # 优先级: blockRequirements > tagRequirements > dimensionRequirements > defaultRequirements
+            # 注意: 维度要求仅对具有硬度的方块生效，火焰、菌索等硬度为 0 的方块不受维度要求限制
             #
             # 每个要求可包含:
             #   minEfficiency   = 最低效率 (小数, 0=不检查)
@@ -219,9 +220,21 @@ public class TetraToolConfig {
     }
 
     public static Requirement getRequirement(Block block, ResourceLocation dimension) {
+        return getRequirement(block, dimension, Float.POSITIVE_INFINITY);
+    }
+
+    /**
+     * 获取方块挖掘要求。
+     * 维度挖掘等级限制仅对具有硬度（hardness > 0）的方块生效，
+     * 火焰、菌索等硬度为 0 的方块不受维度要求限制。
+     */
+    public static Requirement getRequirement(Block block, ResourceLocation dimension, float hardness) {
         Requirement blockReq = blockRequirementCache.computeIfAbsent(block, TetraToolConfig::computeBlockRequirement);
         if (blockReq != NO_BLOCK_REQUIREMENT) {
             return blockReq;
+        }
+        if (hardness <= 0.0f) {
+            return defaultRequirements;
         }
         Requirement dimReq = getDimensionRequirement(dimension);
         return dimReq != null ? dimReq : defaultRequirements;

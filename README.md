@@ -40,7 +40,7 @@ Minecraft Forge 1.20.1 模组（Forge 47.4.8+），面向 CMYK 整合包，提�
 
 ### `config/cmyk/customs/tetra_tool_requirements.toml`
 
-优先级：`blockRequirements > tagRequirements > dimensionRequirements > defaultRequirements`。
+优先级：`blockRequirements > tagRequirements > dimensionRequirements > defaultRequirements`。维度要求仅对具有硬度的方块生效，火焰、菌索等硬度为 0 的方块不受维度要求限制。
 
 每个要求支持：
 

@@ -227,6 +227,12 @@ public class DurabilityOverhaulGameTests {
             check(dirtNether != null && dirtNether != TetraToolConfig.getDefaultRequirements(),
                     "dirt nether falls back to dimension requirement");
             checkEquals(2, dirtNether.getMinTier(), "nether minTier");
+            check(TetraToolConfig.getRequirement(Blocks.DIRT, nether, 0.5f) == dirtNether,
+                    "dirt with hardness uses dimension requirement");
+            check(TetraToolConfig.getRequirement(Blocks.FIRE, nether, 0.0f) == TetraToolConfig.getDefaultRequirements(),
+                    "fire with zero hardness skips dimension requirement");
+            check(TetraToolConfig.getRequirement(Blocks.CRIMSON_ROOTS, nether, 0.0f) == TetraToolConfig.getDefaultRequirements(),
+                    "crimson_roots with zero hardness skips dimension requirement");
 
             check(TetraToolConfig.getRequirement(Blocks.STONE, overworld) == stone, "stone requirement cached instance");
             check(TetraToolConfig.getRequirement(Blocks.DIRT, nether) == dirtNether, "dimension requirement cached instance");
