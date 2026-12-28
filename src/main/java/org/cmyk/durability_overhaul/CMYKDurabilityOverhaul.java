@@ -9,7 +9,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -29,10 +28,7 @@ import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraft.network.chat.Component;
 
-import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 // The value here should match an entry in the META-INF/mods.toml file
 @Mod("cmyk")
@@ -40,8 +36,6 @@ public class CMYKDurabilityOverhaul {
     public static final String MODID = "cmyk";
     // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final long DENY_MESSAGE_COOLDOWN_MS = 2000;
-    private static final Map<UUID, Long> lastDenyMessageTime = new ConcurrentHashMap<>();
 
     public CMYKDurabilityOverhaul() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
@@ -123,33 +117,6 @@ public class CMYKDurabilityOverhaul {
         BlockTracker.setTargetBlock(player, blockState.getBlock());
     }
 
-    @SubscribeEvent
-    public void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
-        if (!CommonConfig.ENABLE_DURABILITY.get() || !CommonConfig.ENABLE_TETRA_TOOL_CHECK.get()) return;
-
-        Player player = event.getEntity();
-        if (player.level().isClientSide()) return;
-
-        BlockPos pos = event.getPos();
-        BlockState blockState = player.level().getBlockState(pos);
-        Block block = blockState.getBlock();
-
-        float hardness = blockState.getDestroySpeed(player.level(), pos);
-        TetraToolConfig.Requirement req = TetraToolConfig.getRequirement(block, player.level().dimension().location(), hardness);
-        if (req == null) return;
-        ItemStack heldItem = player.getMainHandItem();
-        Component denyMsg = TetraToolCheckHandler.check(player, heldItem, block, blockState, req);
-        if (denyMsg == null) return;
-
-        long now = System.currentTimeMillis();
-        UUID playerId = player.getUUID();
-        Long lastTime = lastDenyMessageTime.get(playerId);
-        if (lastTime != null && now - lastTime < DENY_MESSAGE_COOLDOWN_MS) return;
-
-        lastDenyMessageTime.put(playerId, now);
-        player.displayClientMessage(denyMsg, true);
-    }
-    
     // 服务器资源重载（/reload）时重新读取自定义配置
     @SubscribeEvent
     public void onAddReloadListener(AddReloadListenerEvent event) {
@@ -161,7 +128,6 @@ public class CMYKDurabilityOverhaul {
     @SubscribeEvent
     public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         BlockTracker.clearTargetBlock(event.getEntity());
-        lastDenyMessageTime.remove(event.getEntity().getUUID());
     }
 
 }
