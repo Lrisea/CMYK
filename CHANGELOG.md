@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.8.16.9
+
+### 变更
+
+- **EMI 维度信息虚拟物品**：改为根据当前加载的维度自动生成无图标的虚拟物品（`DimensionEmiStack`），并在每个虚拟物品上注册动态读取目标维度与最低工具等级的 info 页面；移除固定的代表物品映射，未配置 `minTier` 的维度显示无工具等级限制。
+
 ## 0.8.16.8
 
 ### 变更
@@ -13,7 +19,7 @@
 
 ### 新增
 
-- **EMI 集成**：新增 `CmykEmiPlugin`，为配置了 `minTier` 的维度注册 EMI info 页面，描述文字动态读取配置中的目标维度与最低工具等级；`TetraToolConfig` 提供 `getDimensionRequirements()` 快照。EMI 为可选编译期依赖，未安装时不加载插件类。
+- **EMI 集成**：新增 `CmykEmiPlugin` 与 `DimensionEmiStack`，根据当前加载的维度自动生成无图标的虚拟物品，并在虚拟物品上注册 EMI info 页面，描述文字动态读取配置中的目标维度与最低工具等级；`TetraToolConfig` 提供 `getDimensionRequirements()` 快照。EMI 为可选编译期依赖，未安装时不加载插件类。
 
 ## 0.8.16.7
 

@@ -5,5 +5,7 @@
     "cmyk.tool_check.bare_hand": "不能空手挖掘此方块",
     "cmyk.tool_check.default_deny": "工具不符合挖掘要求",
     "cmyk.tool_check.separator": "%s — %s",
-    "emi.cmyk.dimension_min_tier.description": "在 %s 中挖掘方块至少需要工具等级 %s"
+    "emi.cmyk.dimension_stack.name": "维度：%s",
+    "emi.cmyk.dimension_min_tier.description": "在 %s 中挖掘方块至少需要工具等级 %s",
+    "emi.cmyk.dimension_min_tier.no_requirement": "在 %s 中挖掘方块没有工具等级限制"
 }
