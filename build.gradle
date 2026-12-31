@@ -196,6 +196,9 @@ dependencies {
 
     // EMI 可选集成（仅编译期依赖，运行时由整合包提供；未安装 EMI 时不加载插件类）
     compileOnly fg.deobf("maven.modrinth:emi:1.1.24+1.20.1+forge")
+
+    // AuraTip 可选集成（仅编译期依赖，运行时由整合包提供；未安装 AuraTip 时不加载兼容类）
+    compileOnly fg.deobf("maven.modrinth:auratip:1.1.0-beta")
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

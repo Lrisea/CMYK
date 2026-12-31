@@ -7,5 +7,14 @@
     "cmyk.tool_check.separator": "%s — %s",
     "emi.cmyk.dimension_stack.name": "维度：%s",
     "emi.cmyk.dimension_min_tier.description": "在 %s 中挖掘方块至少需要工具等级 %s",
-    "emi.cmyk.dimension_min_tier.no_requirement": "在 %s 中挖掘方块没有工具等级限制"
+    "emi.cmyk.dimension_min_tier.no_requirement": "在 %s 中挖掘方块没有工具等级限制",
+    "advancements.cmyk.flint_seeker.title": "燧石探寻者",
+    "advancements.cmyk.flint_seeker.description": "获得燧石",
+    "advancements.cmyk.matador.title": "斗牛士",
+    "advancements.cmyk.matador.description": "击杀一头牛",
+    "advancements.cmyk.obtain_log.title": "伐木伊始",
+    "advancements.cmyk.obtain_log.description": "获得任意原木",
+    "cmyk.tip.log_tool.title": "小贴士",
+    "cmyk.tip.log_tool.subtitle": "砍伐树木需要合适的工具",
+    "cmyk.tip.log_tool.content": "空手或使用不合适的工具无法破坏原木。\n请装备一把合适的斧头（Tetra 斧）后再来砍伐树木。"
 }

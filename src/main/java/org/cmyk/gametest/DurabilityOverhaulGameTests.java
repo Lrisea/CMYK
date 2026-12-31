@@ -520,6 +520,27 @@ public class DurabilityOverhaulGameTests {
     }
 
     @GameTest(template = TEMPLATE, templateNamespace = TEMPLATE_NS, timeoutTicks = 200)
+    public void logAdvancementTree(GameTestHelper helper) {
+        var advancements = helper.getLevel().getServer().getAdvancements();
+        var flint = advancements.getAdvancement(new ResourceLocation("cmyk", "flint_seeker"));
+        var matador = advancements.getAdvancement(new ResourceLocation("cmyk", "matador"));
+        var log = advancements.getAdvancement(new ResourceLocation("cmyk", "obtain_log"));
+
+        check(flint != null, "flint_seeker advancement loaded");
+        check(matador != null, "matador advancement loaded");
+        check(log != null, "obtain_log advancement loaded");
+
+        ResourceLocation storyRoot = new ResourceLocation("minecraft", "story/root");
+        check(flint.getParent() != null && flint.getParent().getId().equals(storyRoot),
+                "flint_seeker is under the vanilla Minecraft tab");
+        check(matador.getParent() != null && matador.getParent().getId().equals(storyRoot),
+                "matador is under the vanilla Minecraft tab");
+        check(log.getParent() != null && log.getParent().getId().equals(new ResourceLocation("cmyk", "flint_seeker")),
+                "obtain_log requires flint_seeker as parent");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, templateNamespace = TEMPLATE_NS, timeoutTicks = 200)
     public void tetraBleedingAffectsUndead(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ItemStack spear = buildSerratedSpear();

@@ -20,7 +20,10 @@ import org.slf4j.Logger;
 import org.cmyk.util.BlockTracker;
 import org.cmyk.config.BlockDurabilityConfig;
 import org.cmyk.config.FoodConfig;
+import org.cmyk.compat.auratip.AuraTipCompat;
 import org.cmyk.event.FoodEventHandler;
+import org.cmyk.event.LogBreakTipHandler;
+import net.minecraftforge.fml.ModList;
 import org.cmyk.config.CommonConfig;
 import org.cmyk.config.TetraToolConfig;
 import org.cmyk.event.TetraToolCheckHandler;
@@ -46,6 +49,7 @@ public class CMYKDurabilityOverhaul {
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.register(new FoodEventHandler());
+        MinecraftForge.EVENT_BUS.register(new LogBreakTipHandler());
         TetraToolConfig.loadConfig();
 
         // Register Forge COMMON config (generates toml in config/cmyk/common.toml)
@@ -56,6 +60,9 @@ public class CMYKDurabilityOverhaul {
         LOGGER.info("CMYK Durability Overhaul mod initialized");
         FoodConfig.loadConfig();
         BlockDurabilityConfig.loadConfig();
+        if (ModList.get().isLoaded("auratip")) {
+            AuraTipCompat.registerTip();
+        }
     }
     
     // 检查工具是否在黑名单中

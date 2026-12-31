@@ -7,5 +7,14 @@
     "cmyk.tool_check.separator": "%s — %s",
     "emi.cmyk.dimension_stack.name": "Dimension: %s",
     "emi.cmyk.dimension_min_tier.description": "Mining in %s requires a tool tier of at least %s",
-    "emi.cmyk.dimension_min_tier.no_requirement": "Mining in %s has no tool tier requirement"
+    "emi.cmyk.dimension_min_tier.no_requirement": "Mining in %s has no tool tier requirement",
+    "advancements.cmyk.flint_seeker.title": "Flint Seeker",
+    "advancements.cmyk.flint_seeker.description": "Obtain flint",
+    "advancements.cmyk.matador.title": "Matador",
+    "advancements.cmyk.matador.description": "Kill a cow",
+    "advancements.cmyk.obtain_log.title": "First Chop",
+    "advancements.cmyk.obtain_log.description": "Obtain any log",
+    "cmyk.tip.log_tool.title": "Tip",
+    "cmyk.tip.log_tool.subtitle": "You need the right tool to chop trees",
+    "cmyk.tip.log_tool.content": "You cannot break logs with bare hands or an unsuitable tool.\nEquip a proper axe (Tetra axe) before chopping trees."
 }
